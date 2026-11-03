@@ -197,9 +197,11 @@ varsayılan özel ağlar; `TRUSTED_PROXIES` ile daraltılır).
 ## Sertifika sekmesi
 
 Ayarlar → Sertifika, sunucudaki sertifika ajanının durumunu gösterir ve ona tur isteği
-bırakır (`/etc/dc/sertifika-durum.json`, `/etc/dc/sertifika-panel`). Standart kurulumda
-TLS'i vekil yönettiği için bu dosyalar bağlı değildir; sekme "bilinmiyor" der ve
-düğmeler çalışmaz.
+bırakır (`/etc/dc/sertifika-durum.json`, `/etc/dc/sertifika-panel`). Compose bu
+dizini panele bağlar: durum salt okunur, istek dizini yazılabilir. Dizini sunucudaki
+ortak sertifika ajanı (`/opt/dc-sertifika`) besler; tek sertifika bütün DC panellerini
+kapsar ve NineDeploy üzerinden vekile kurulur. Ajan kurulu değilse sekme
+"bilinmiyor" der ve düğmeler "istek iletilemedi" hatası verir.
 
 
 ## Güncelleme
