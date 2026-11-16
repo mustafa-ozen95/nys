@@ -2,7 +2,7 @@
  * Sütun yerleşimi.
  *
  * Ekran bir üst çubuk ve yatay bir sütun şeridinden oluşur. Her sütun bir
- * daralma adımıdır (Konum → Switch → Nesne → Kayıt); son sütun esner, en sağda
+ * daralma adımıdır (ör. Grup → Kayıt); son sütun esner, en sağda
  * isteğe bağlı detay paneli durur. Sayfa kavramı yoktur.
  */
 
@@ -84,6 +84,23 @@
 
 /* ── Kırıntı yolu ── */
 
+.crumbs {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    font-size: var(--text-base);
+    color: var(--color-text-muted);
+}
+
+.crumbs__sep {
+    color: var(--color-line-strong);
+}
+
+.crumbs__item--current {
+    color: var(--color-text);
+}
+
 /* ── Sütun şeridi ── */
 
 .columns {
@@ -148,6 +165,15 @@
     /* Dikey boşluk satırların kendi dolgusundan gelir: gövdeye boşluk
        verilirse yapışkan başlığın üstünden satır sızıyor. */
     padding: 0;
+
+    /*
+     * ALTTA NEFES PAYI.
+     *
+     * Son satır pencerenin en dibine yapışıyordu: tarayıcı bağlantı
+     * adresini tam oraya basıyor ve satırın üstünü kapatıyor. Boşluk
+     * yalnızca kaydırmanın sonunda görünür, satır aralarına karışmaz.
+     */
+    padding-bottom: var(--space-7);
 }
 
 .column__body--padded {
@@ -199,6 +225,9 @@
     overflow-y: auto;
     /* Kaydırma çubuğu belirince içerik genişliği değişmesin. */
     scrollbar-gutter: stable;
+
+    /* Son bölüm alt kenara yapışmasın; bkz. .column__body. */
+    padding-bottom: var(--space-5);
 }
 
 .detail__section {
@@ -357,7 +386,7 @@
  * açılır. Ok işaretini kendimiz çiziyoruz — tarayıcının varsayılan üçgeni
  * her platformda farklı boyda ve hizası şeridin geri kalanıyla tutmuyor.
  */
-.gate__collapsible-header {
+.gate__collapsible-title {
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -368,11 +397,11 @@
     user-select: none;
 }
 
-.gate__collapsible-header::-webkit-details-marker {
+.gate__collapsible-title::-webkit-details-marker {
     display: none;
 }
 
-.gate__collapsible-header::before {
+.gate__collapsible-title::before {
     content: '';
     width: 0;
     height: 0;
@@ -382,11 +411,11 @@
     transition: transform var(--transition-fast);
 }
 
-.gate__collapsible[open] > .gate__collapsible-header::before {
+.gate__collapsible[open] > .gate__collapsible-title::before {
     transform: rotate(90deg);
 }
 
-.gate__collapsible-header:hover {
+.gate__collapsible-title:hover {
     color: var(--color-text);
 }
 
@@ -409,8 +438,8 @@
 
 /*
  * Dar ekranda sütunlar gizlenmez, şerit yatay kayar. Gizlemek gezinmeyi
- * koparır: switchten nesneye geçilemez, tablette trafik paneline hiç
- * ulaşılamaz.
+ * koparıyordu: bir sütundan sonrakine geçilemiyor, tablette en sağdaki
+ * panele hiç ulaşılamıyordu.
  */
 @media (max-width: 1100px) {
     .columns {
@@ -447,10 +476,10 @@
     /*
      * Bölüm menüsü kendi satırına iner ve SARMALAR.
      *
-     * Yatay kaysaydı sığmayan bölümler sağda kesik kalır, oraya ulaşmak
-     * için şeridi parmakla kaydırmak gerekir ve bu kolayca gözden kaçardı —
-     * gizli kalan bir bölüm, olmayan bir bölümdür. Hepsi alt alta görünür;
-     * menü bir iki satır daha yer kaplar ama hiçbir bölüm saklanmaz.
+     * Önce yatay kayıyordu: sığmayan bölümler sağda kesik kalıyor, oraya
+     * ulaşmak için şeridi parmakla kaydırmak gerekiyordu; gizli kalan bir
+     * bölüm, olmayan bir bölümdür. Artık hepsi alt alta görünüyor; menü bir iki
+     * satır daha yer kaplıyor ama hiçbir bölüm saklanmıyor.
      */
     .topbar__nav {
         order: 3;
@@ -468,18 +497,24 @@
     }
 
     /* Kırıntı yolu geri dönüş yoludur; gizlenmez, gerekirse yatay kayar. */
+    .crumbs {
+        min-width: 0;
+        overflow-x: auto;
+        white-space: nowrap;
+    }
 
     /*
      * Telefonda her bölme TAM ekran kaplar ve bir parmak hareketi bir bölme
      * ilerletir.
      *
-     * Bölmeler ekrandan darsa tek geçiş birkaç hareket sürer: kaydırma
-     * bölmenin ortasında kalır, hangi bölmede olunduğu da belirsizleşir.
+     * Bölmeler ekrandan darken tek geçiş 3-4 hareket sürüyordu: kaydırma
+     * bölmenin ortasında kalıyor, hangi bölmede olunduğu da belirsizleşiyordu.
      *
      * Hizalama KESİN (mandatory): yavaş ya da kısa bir hareket de bölmeyi
      * tamamlar, yarım kalmaz. Bölmelerin hepsi tam ekran olduğu için hizalama
-     * noktaları bölme kenarlarıyla çakışır — bölmeler farklı genişlikte
-     * olsaydı "mandatory" programlı kaydırmayı geri itip tıklamayı bozardı.
+     * noktaları bölme kenarlarıyla çakışır — daha önce bölmeler farklı
+     * genişlikteyken "mandatory" programlı kaydırmayı geri itip tıklamayı
+     * bozuyordu, artık öyle bir uyuşmazlık yok.
      *
      * scroll-snap-stop: always — hızlı bir hareket bölmeleri atlamaz, her
      * seferinde bir sayfa ilerlenir.
@@ -554,22 +589,25 @@
 /*
  * Yatay kayan şeritlerde çubuk GİZLENİR.
  *
- * Bölüm menüsü, sekme şeridi, sayfalama ve sütun şeridi dar ekranda kayar;
- * tarayıcının çizdiği çubuk hem yer kaplar hem de arayüzün içinde bir kutu
- * varmış gibi durur. Kaydırma çalışmaya devam eder, yalnızca çubuk
+ * Bölüm menüsü, kırıntı yolu, sekme şeridi ve sütun şeridi dar ekranda kayar;
+ * tarayıcının çizdiği çubuk hem yer kaplıyor hem de arayüzün içinde bir kutu
+ * varmış gibi duruyordu. Kaydırma çalışmaya devam eder, yalnızca çubuk
  * çizilmez.
  *
  * Yatay kayan HER şerit bu listede olmalı: biri eksik kalırsa aynı arayüzde
  * kimi şeritte çubuk çıkar kimisinde çıkmaz.
  */
 .topbar__nav,
+.crumbs,
 .tabs,
 .pagination,
 .columns {
     scrollbar-width: none;
+    -ms-overflow-style: none;
 }
 
 .topbar__nav::-webkit-scrollbar,
+.crumbs::-webkit-scrollbar,
 .tabs::-webkit-scrollbar,
 .pagination::-webkit-scrollbar,
 .columns::-webkit-scrollbar {
@@ -578,8 +616,8 @@
 
 .topbar__link {
     /*
-     * Bağlantı DARALMAZ ve metni kırılmaz: yoksa dar ekranda "Prefix
-     * anonsu" iki satıra düşer, "Kullanıcılar" ortadan kesilir. Şerit yatay kayar,
+     * Bağlantı DARALMAZ ve metni kırılmaz: dar ekranda iki sözcüklü bölüm
+     * adları iki satıra düşüyor, "Kullanıcılar" ortadan kesiliyordu. Şerit yatay kayar,
      * yazı bölünmez.
      */
     flex-shrink: 0;
@@ -623,4 +661,40 @@
     .split__side {
         position: static;
     }
+}
+
+/*
+ * 403 — yetkisiz erişim denemesi.
+ *
+ * 404 ile aynı kalıpta gösterilince yetki reddi sıradan bir hata gibi
+ * görünüyordu. Ayrım renkle değil ANLAMLA kuruluyor: kalkan simgesi ve
+ * denenen yol. Renk yalnızca destekliyor; tek başına taşımıyor, çünkü
+ * renk körlüğünde ve yüksek karşıtlık kipinde kaybolur.
+ */
+.gate__mark--warning {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-red-fg);
+}
+
+.gate__mark--warning svg {
+    width: 1.1em;
+    height: 1.1em;
+    flex: none;
+}
+
+/* Denenen yol: kullanıcı yanlış bağlantıya tıkladıysa hangisi olduğunu görsün. */
+.gate__path {
+    background: var(--color-red-bg);
+    border-radius: var(--radius-sm);
+    color: var(--color-red-fg);
+    font-size: var(--text-sm);
+    margin-bottom: var(--space-5);
+    overflow-wrap: anywhere;
+    padding: var(--space-2) var(--space-3);
+}
+
+.gate__lead--small {
+    font-size: var(--text-sm);
 }

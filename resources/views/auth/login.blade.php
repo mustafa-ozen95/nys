@@ -21,7 +21,7 @@
     @endif
 
     <details class="gate__collapsible" @if (! $merkezAcik || $errors->any()) open @endif>
-        <summary class="gate__collapsible-header">Parolayla giriş</summary>
+        <summary class="gate__collapsible-title">Parolayla giriş</summary>
 
         <form method="POST" action="{{ route('login') }}">
             @csrf
