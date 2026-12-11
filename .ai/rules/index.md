@@ -19,3 +19,5 @@ Before planning or editing, find the row whose globs match the file's path and r
 | database/seeders/** | .ai/rules/seeders.md |
 | app/Services/Credentials/**, app/Jobs/RotateSwitchPasswordJob.php, config/credentials.php | .ai/rules/passwords.md |
 | app/Services/** | .ai/rules/services.md |
+
+**Okuma kuralı:** Büyük kural dosyaları (özellikle `junos.md`, `netconf.md`) baştan sona okunmaz. Önce `grep -n '^#' <dosya>` ile başlıkları al, yalnızca yapılan işle ilgili bölümü satır aralığıyla oku.
