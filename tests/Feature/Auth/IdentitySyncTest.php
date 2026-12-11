@@ -77,18 +77,35 @@ class IdentitySyncTest extends TestCase
         $this->assertSame(UserStatus::Inactive, $user->fresh()->status);
     }
 
-    /** Merkezde silinen kimlik de erişimini kaybeder; hesap SİLİNMEZ, kapatılır. */
-    public function test_merkezde_silinen_kimlik_kapatilir(): void
+    /**
+     * Merkezde silinen kimlik burada da SİLİNİR.
+     *
+     * Eskiden kapatılıyordu ve merkezde olmayan kişi kullanıcı listesinde
+     * durmaya devam ediyordu. Denetim kaydı silmeyi e-postasıyla taşır.
+     */
+    public function test_merkezde_silinen_kimlik_burada_da_silinir(): void
     {
         $user = $this->bound();
-        $this->centerSays($user, ['status' => 'yok', 'role' => null]);
+        $this->centerSays($user, ['status' => 'missing', 'role' => null]);
 
         $this->artisan('identity:sync')->assertSuccessful();
 
-        $fresh = $user->fresh();
+        $this->assertNull($user->fresh(), 'Merkezde silinen hesap burada da silinmeli.');
+        $this->assertDatabaseMissing('user_identities', ['user_id' => $user->id]);
+        $this->assertDatabaseHas('activity_logs', [
+            'description' => "Merkezde silindi, hesap buradan da silindi: {$user->email}",
+        ]);
+    }
 
-        $this->assertNotNull($fresh, 'Hesap silinmemeli: denetim kaydı sahipsiz kalmamalı.');
-        $this->assertSame(UserStatus::Inactive, $fresh->status);
+    /** Silme yalnız "missing" içindir: askıya alınan hesap durur, kapatılır. */
+    public function test_askiya_alinan_hesap_silinmez_kapatilir(): void
+    {
+        $user = $this->bound();
+        $this->centerSays($user, ['status' => 'suspended', 'can_enter' => false, 'role' => null]);
+
+        $this->artisan('identity:sync')->assertSuccessful();
+
+        $this->assertSame(UserStatus::Inactive, $user->fresh()?->status);
     }
 
     /**

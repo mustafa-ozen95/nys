@@ -36,7 +36,8 @@ class IdentitySyncCommand extends Command
 
         $this->info(
             "{$counter['sorulan']} kimlik soruldu; {$counter['kapatilan']} hesap kapatıldı, "
-            ."{$counter['acilan']} hesap açıldı, {$counter['rol_degisen']} hesabın rolü güncellendi."
+            ."{$counter['acilan']} hesap açıldı, {$counter['rol_degisen']} hesabın rolü güncellendi, "
+            ."{$counter['silinen']} hesap silindi."
         );
 
         return self::SUCCESS;

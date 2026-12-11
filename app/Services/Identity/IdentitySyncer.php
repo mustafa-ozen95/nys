@@ -10,6 +10,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Models\UserIdentity;
 use App\Services\ActivityRecorder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Merkezdeki değişikliği YEREL hesaba taşır.
@@ -23,9 +24,12 @@ use App\Services\ActivityRecorder;
  * TEK YÖN: merkez söyler, burası uygular. Buradan merkeze hiçbir şey
  * yazılmaz; yazılsaydı iki kaynak birbirini ezerdi.
  *
- * HESAP SİLİNMEZ, KAPATILIR. Merkezde silinen kimliğin buradaki karşılığı
- * pasife alınır: kimin ne yaptığı denetim kaydında duruyor ve sahibi silinmiş
- * satırlar o kaydı okunmaz yapardı.
+ * MERKEZDE SİLİNEN BURADA DA SİLİNİR; askıya alınan ya da rolü kapsam dışına
+ * çıkan yalnızca KAPATILIR. Eskiden silinen de kapatılıyordu ve merkezde
+ * olmayan kişi buradaki kullanıcı listesinde durmaya devam ediyordu.
+ * Denetim kaydı bundan zarar görmez: activity_logs.user_id yabancı anahtar
+ * değildir, satırlar olduğu gibi kalır. Yöneticinin elle sildiği hesapla
+ * aynı sonuç (bkz. UserController::destroy).
  *
  * YÖNETİCİLİK BURADA DA DEVROLMAZ (bkz. AccountOpener): merkezde rol dağıtabilen
  * biri, buradaki hiçbir yöneticinin haberi olmadan kendini yönetici
@@ -41,7 +45,7 @@ class IdentitySyncer
     /**
      * Merkeze bağlı bütün hesapları eşitler.
      *
-     * @return array{sorulan: int, kapatilan: int, acilan: int, rol_degisen: int}
+     * @return array{sorulan: int, kapatilan: int, acilan: int, rol_degisen: int, silinen: int}
      */
     public function sync(): array
     {
@@ -50,7 +54,7 @@ class IdentitySyncer
             ->get()
             ->filter(fn (UserIdentity $bag): bool => $bag->user !== null);
 
-        $counter = ['sorulan' => $binds->count(), 'kapatilan' => 0, 'acilan' => 0, 'rol_degisen' => 0];
+        $counter = ['sorulan' => $binds->count(), 'kapatilan' => 0, 'acilan' => 0, 'rol_degisen' => 0, 'silinen' => 0];
 
         if ($binds->isEmpty()) {
             return $counter;
@@ -75,6 +79,7 @@ class IdentitySyncer
             $counter['kapatilan'] += (int) $result['kapatildi'];
             $counter['acilan'] += (int) $result['acildi'];
             $counter['rol_degisen'] += (int) $result['rol_degisti'];
+            $counter['silinen'] += (int) $result['silindi'];
         }
 
         return $counter;
@@ -94,10 +99,19 @@ class IdentitySyncer
      * merkezdir ve ekran bunu yazar.
      *
      * @param  array{status?: string, can_enter?: bool, role?: ?string, last_logout?: ?int}  $durum
-     * @return array{kapatildi: bool, acildi: bool, rol_degisti: bool}
+     * @return array{kapatildi: bool, acildi: bool, rol_degisti: bool, silindi: bool}
      */
     public function apply(User $user, array $status): array
     {
+        /*
+         * "missing" merkezin AÇIKÇA "bu kimlik yok" demesidir (silindi).
+         * Yanıtta hiç anılmayan kimlik buraya gelmez (bkz. sync): bilgi
+         * yokluğu silme sebebi değildir.
+         */
+        if (($status['status'] ?? null) === 'missing') {
+            return ['kapatildi' => false, 'acildi' => false, 'rol_degisti' => false, 'silindi' => $this->delete($user)];
+        }
+
         $canEnter = (bool) ($status['can_enter'] ?? false);
 
         $closed = false;
@@ -120,7 +134,30 @@ class IdentitySyncer
             SharedLogout::isle($bag, $status['last_logout']);
         }
 
-        return ['kapatildi' => $closed, 'acildi' => $opened, 'rol_degisti' => $roleChanged];
+        return ['kapatildi' => $closed, 'acildi' => $opened, 'rol_degisti' => $roleChanged, 'silindi' => false];
+    }
+
+    /**
+     * Merkezde silinen hesap buradan da silinir.
+     *
+     * Kayıt ÖNCE yazılır: satır kimin silindiğini e-postasıyla taşır ve
+     * hesap gittikten sonra yazılamazdı. Kimlik bağı, kişisel yetkiler ve
+     * jetonlar kullanıcıyla birlikte gider (cascade); açık oturumu varsa
+     * ilk istekte düşer.
+     */
+    private function delete(User $user): bool
+    {
+        DB::transaction(function () use ($user): void {
+            $this->activity->recordAs(
+                $user->id, null, request()->ip(), $user, 'kimlik_silindi',
+                "Merkezde silindi, hesap buradan da silindi: {$user->email}",
+                ActivityChannel::Auth,
+            );
+
+            $user->delete();
+        });
+
+        return true;
     }
 
     /**
